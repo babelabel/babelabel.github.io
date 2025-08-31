@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Európai Fővárosok Felfedező</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            width: 100%;
+            max-width: 1200px;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+        
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+        
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.95;
+        }
+        
+        .search-container {
+            padding: 30px;
+            background: #f8f9fa;
+            border-bottom: 3px solid #e9ecef;
+        }
+        
+        .search-box {
+            display: flex;
+            gap: 15px;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+        
+        #capitalInput {
+            flex: 1;
+            padding: 15px 20px;
+            font-size: 1.1em;
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            transition: all 0.3s;
+        }
+        
+        #capitalInput:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+        
+        .submit-btn {
+            padding: 15px 30px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 1.1em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        
+        .submit-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        
+        .submit-btn:active {
+            transform: translateY(0);
+        }
+        
+        #map {
+            height: 600px;
+            width: 100%;
+        }
+        
+        .stats {
+            padding: 20px 30px;
+            background: #f8f9fa;
+            display: flex;
+            justify-content: center;
+            gap: 40px;
+            flex-wrap: wrap;
+        }
+        
+        .stat-item {
+            text-align: center;
+        }
+        
+        .stat-value {
+            font-size: 2em;
+            font-weight: bold;
+            color: #667eea;
+        }
+        
+        .stat-label {
+            color: #666;
+            margin-top: 5px;
+        }
+        
+        .capital-label {
+            background: rgba(255, 255, 255, 0.95);
+            border: 2px solid #667eea;
+            border-radius: 8px;
+            padding: 5px 10px;
+            font-weight: bold;
+            font-size: 14px;
+            color: #333;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+            white-space: nowrap;
+        }
+        
+        .success-animation {
+            animation: pulse 0.5s;
+        }
+        
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+        
+        .leaflet-popup-content {
+            min-width: 250px;
+            padding: 15px;
+        }
+        
+        .popup-title {
+            font-size: 1.3em;
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+        
+        .popup-country {
+            font-size: 1.1em;
+            color: #555;
+            margin-bottom: 10px;
+        }
+        
+        .popup-fact {
+            font-size: 0.95em;
+            color: #666;
+            line-height: 1.5;
+            padding-top: 10px;
+            border-top: 1px solid #e9ecef;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Orszagok gyakorlas</h1>
+            <p>Írd be egy európai fováros nevet!(helyesen)</p>
+        </div>
+        
+        <div class="search-container">
+            <div class="search-box">
+                <input 
+                    type="text" 
+                    id="capitalInput" 
+                    placeholder="Írj be egy európai fővárost (pl. Párizs, Róma, Berlin...)"
+                    autocomplete="off"
+                >
+                <button class="submit-btn" onclick="checkCapital()">Keresés</button>
+            </div>
+        </div>
+        
+        <div id="map"></div>
+        
+        <div class="stats">
+            <div class="stat-item">
+                <div class="stat-value" id="foundCount">0</div>
+                <div class="stat-label">Megtalált fővárosok</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="totalCount">47</div>
+                <div class="stat-label">Összes európai főváros</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="percentCount">0%</div>
+                <div class="stat-label">Teljesítmény</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Várjuk meg, hogy a Leaflet betöltődjön
+        window.addEventListener('DOMContentLoaded', function() {
+            // Európai fővárosok adatbázisa
+            const capitals = {
+            'amszterdam': {
+                name: 'Amszterdam',
+                country: 'Hollandia',
+                lat: 52.3676,
+                lng: 4.9041,
+                fact: 'Amszterdamban több csatorna van, mint Velencében, és több híd, mint Párizsban!'
+            },
+            'andorra la vella': {
+                name: 'Andorra la Vella',
+                country: 'Andorra',
+                lat: 42.5063,
+                lng: 1.5218,
+                fact: 'Európa legmagasabban fekvő fővárosa, 1023 méterrel a tengerszint felett!'
+            },
+            'ankara': {
+                name: 'Ankara',
+                country: 'Törökország',
+                lat: 39.9334,
+                lng: 32.8597,
+                fact: 'Az angoramacska és az angoranyúl is erről a városról kapta a nevét!'
+            },
+            'athén': {
+                name: 'Athén',
+                country: 'Görögország',
+                lat: 37.9838,
+                lng: 23.7275,
+                fact: 'Európa legrégebbi fővárosa, több mint 3400 éves történelemmel!'
+            },
+            'belgrád': {
+                name: 'Belgrád',
+                country: 'Szerbia',
+                lat: 44.7866,
+                lng: 20.4489,
+                fact: 'A Száva és a Duna folyók találkozásánál fekszik, ez Európa egyik legfontosabb vízi csomópontja!'
+            },
+            'berlin': {
+                name: 'Berlin',
+                country: 'Németország',
+                lat: 52.5200,
+                lng: 13.4050,
+                fact: 'Berlinben több híd van, mint Velencében - összesen mintegy 1700!'
+            },
+            'bern': {
+                name: 'Bern',
+                country: 'Svájc',
+                lat: 46.9479,
+                lng: 7.4474,
+                fact: 'Albert Einstein itt dolgozta ki a relativitáselméletet 1905-ben!'
+            },
+            'bécs': {
+                name: 'Bécs',
+                country: 'Ausztria',
+                lat: 48.2082,
+                lng: 16.3738,
+                fact: 'A világ legrégebbi állatkertje itt található, 1752-ben alapították!'
+            },
+            'brüsszel': {
+                name: 'Brüsszel',
+                country: 'Belgium',
+                lat: 50.8503,
+                lng: 4.3517,
+                fact: 'Az Európai Unió nem hivatalos fővárosa, és a világ csokoládé fővárosának is nevezik!'
+            },
+            'budapest': {
+                name: 'Budapest',
+                country: 'Magyarország',
+                lat: 47.4979,
+                lng: 19.0402,
+                fact: 'A világ termálfürdő-fővárosa, több mint 100 termálforrással!'
+            },
+            'bukarest': {
+                name: 'Bukarest',
+                country: 'Románia',
+                lat: 44.4268,
+                lng: 26.1025,
+                fact: 'Itt található a világ második legnagyobb épülete, a Parlament Palotája!'
+            },
+            'dublin': {
+                name: 'Dublin',
+                country: 'Írország',
+                lat: 53.3498,
+                lng: -6.2603,
+                fact: 'A Guinness sör szülővárosa, ahol naponta 3 millió pint sört főznek!'
+            },
+            'helsinki': {
+                name: 'Helsinki',
+                country: 'Finnország',
+                lat: 60.1699,
+                lng: 24.9384,
+                fact: 'A "Fehér Város", ahol nyáron a nap szinte sosem nyugszik le teljesen!'
+            },
+            'kijev': {
+                name: 'Kijev',
+                country: 'Ukrajna',
+                lat: 50.4501,
+                lng: 30.5234,
+                fact: 'Európa egyik legzöldebb fővárosa, a terület több mint felét parkok és zöld területek teszik ki!'
+            },
+            'koppenhága': {
+                name: 'Koppenhága',
+                country: 'Dánia',
+                lat: 55.6761,
+                lng: 12.5683,
+                fact: 'A világ biciklibarát fővárosa, ahol több bicikli van, mint autó!'
+            },
+            'lisszabon': {
+                name: 'Lisszabon',
+                country: 'Portugália',
+                lat: 38.7223,
+                lng: -9.1393,
+                fact: 'Nyugat-Európa legrégebbi városa, idősebb mint Róma!'
+            },
+            'ljubljana': {
+                name: 'Ljubljana',
+                country: 'Szlovénia',
+                lat: 46.0569,
+                lng: 14.5058,
+                fact: 'Európa Zöld Fővárosa volt 2016-ban, és sárkányok városaként is ismert!'
+            },
+            'london': {
+                name: 'London',
+                country: 'Egyesült Királyság',
+                lat: 51.5074,
+                lng: -0.1278,
+                fact: 'A világ első metróját itt építették 1863-ban!'
+            },
+            'luxemburg': {
+                name: 'Luxemburg',
+                country: 'Luxemburg',
+                lat: 49.6116,
+                lng: 6.1319,
+                fact: 'Az egy főre jutó GDP alapján a világ leggazdagabb városa!'
+            },
+            'madrid': {
+                name: 'Madrid',
+                country: 'Spanyolország',
+                lat: 40.4168,
+                lng: -3.7038,
+                fact: 'Európa legmagasabban fekvő fővárosa a tengerszint felett (Andorra la Vella után)!'
+            },
+            'minszk': {
+                name: 'Minszk',
+                country: 'Fehéroroszország',
+                lat: 53.9045,
+                lng: 27.5615,
+                fact: 'A II. világháború után szinte teljesen újjáépítették, ezért a "Főnix város" nevet kapta!'
+            },
+            'monaco': {
+                name: 'Monaco',
+                country: 'Monaco',
+                lat: 43.7384,
+                lng: 7.4246,
+                fact: 'A világ második legkisebb országa, de a legsűrűbben lakott!'
+            },
+            'moszkva': {
+                name: 'Moszkva',
+                country: 'Oroszország',
+                lat: 55.7558,
+                lng: 37.6173,
+                fact: 'Európa legnagyobb városa, több mint 12 millió lakossal!'
+            },
+            'nicosia': {
+                name: 'Nicosia',
+                country: 'Ciprus',
+                lat: 35.1856,
+                lng: 33.3823,
+                fact: 'A világ utolsó megosztott fővárosa, amit egy ENSZ-övezet választ ketté!'
+            },
+            'oslo': {
+                name: 'Oslo',
+                country: 'Norvégia',
+                lat: 59.9139,
+                lng: 10.7522,
+                fact: 'A világ elektromos autó fővárosa, az új autók több mint fele elektromos!'
+            },
+            'párizs': {
+                name: 'Párizs',
+                country: 'Franciaország',
+                lat: 48.8566,
+                lng: 2.3522,
+                fact: 'A Fények Városa, ahol található az egyetlen STOP tábla az egész városban!'
+            },
+            'podgorica': {
+                name: 'Podgorica',
+                country: 'Montenegró',
+                lat: 42.4304,
+                lng: 19.2594,
+                fact: 'A II. világháborúban 70-szer bombázták, Európa egyik legtöbbet bombázott városa volt!'
+            },
+            'prága': {
+                name: 'Prága',
+                country: 'Csehország',
+                lat: 50.0755,
+                lng: 14.4378,
+                fact: 'Az "Arany Város" vagy a "Száztornyú Város", ahol található a világ legnagyobb ősi vára!'
+            },
+            'pristina': {
+                name: 'Pristina',
+                country: 'Koszovó',
+                lat: 42.6629,
+                lng: 21.1655,
+                fact: 'Európa egyik legfiatalabb fővárosa, 2008 óta!'
+            },
+            'reykjavík': {
+                name: 'Reykjavík',
+                country: 'Izland',
+                lat: 64.1466,
+                lng: -21.9426,
+                fact: 'A világ legészakibb fővárosa, ahol szinte az összes energia megújuló forrásból származik!'
+            },
+            'riga': {
+                name: 'Riga',
+                country: 'Lettország',
+                lat: 56.9496,
+                lng: 24.1052,
+                fact: 'A Baltikum legnagyobb városa, és az Art Nouveau építészet fővárosa!'
+            },
+            'róma': {
+                name: 'Róma',
+                country: 'Olaszország',
+                lat: 41.9028,
+                lng: 12.4964,
+                fact: 'Az "Örök Város", ahol több macska él, mint kutya - törvény védi őket!'
+            },
+            'san marino': {
+                name: 'San Marino',
+                country: 'San Marino',
+                lat: 43.9424,
+                lng: 12.4578,
+                fact: 'A világ legrégebbi köztársaságának fővárosa, 301-ben alapították!'
+            },
+            'szarajevó': {
+                name: 'Szarajevó',
+                country: 'Bosznia-Hercegovina',
+                lat: 43.8563,
+                lng: 18.4131,
+                fact: 'Az 1984-es téli olimpia házigazdája volt, és itt lőtték le Ferenc Ferdinándot 1914-ben!'
+            },
+            'szkopje': {
+                name: 'Szkopje',
+                country: 'Észak-Macedónia',
+                lat: 41.9973,
+                lng: 21.4280,
+                fact: 'Teréz anya szülővárosa, és több mint 2000 éves történelemmel rendelkezik!'
+            },
+            'szófia': {
+                name: 'Szófia',
+                country: 'Bulgária',
+                lat: 42.6977,
+                lng: 23.3219,
+                fact: 'Európa egyik legrégebbi városa, ahol ásatások során 8000 éves településeket találtak!'
+            },
+            'stockholm': {
+                name: 'Stockholm',
+                country: 'Svédország',
+                lat: 59.3293,
+                lng: 18.0686,
+                fact: '14 szigeten épült, és az "Észak Velencéje" néven is ismert!'
+            },
+            'tallinn': {
+                name: 'Tallinn',
+                country: 'Észtország',
+                lat: 59.4370,
+                lng: 24.7536,
+                fact: 'Európa digitális fővárosa, ahol már 2005 óta lehet online szavazni!'
+            },
+            'tirana': {
+                name: 'Tirana',
+                country: 'Albánia',
+                lat: 41.3275,
+                lng: 19.8187,
+                fact: 'Európa egyik legszínesebb városa, ahol a kommunizmus után színesre festették az épületeket!'
+            },
+            'vaduz': {
+                name: 'Vaduz',
+                country: 'Liechtenstein',
+                lat: 47.1410,
+                lng: 9.5209,
+                fact: 'Nincs vasútállomása és repülőtere, de itt van a világ egyik leggazdagabb uralkodói családja!'
+            },
+            'valletta': {
+                name: 'Valletta',
+                country: 'Málta',
+                lat: 35.8989,
+                lng: 14.5146,
+                fact: 'Európa legkisebb fővárosa területben, de a legsűrűbben lakott!'
+            },
+            'varsó': {
+                name: 'Varsó',
+                country: 'Lengyelország',
+                lat: 52.2297,
+                lng: 21.0122,
+                fact: 'A II. világháborúban 85%-ban elpusztult, de tökéletesen újjáépítették az eredeti tervek alapján!'
+            },
+            'vatikán': {
+                name: 'Vatikán',
+                country: 'Vatikán',
+                lat: 41.9029,
+                lng: 12.4534,
+                fact: 'A világ legkisebb országa, saját postával, rádióval és pénzzel!'
+            },
+            'vilnius': {
+                name: 'Vilnius',
+                country: 'Litvánia',
+                lat: 54.6872,
+                lng: 25.2797,
+                fact: 'Európa földrajzi középpontjától csak 26 km-re fekszik!'
+            },
+            'zágráb': {
+                name: 'Zágráb',
+                country: 'Horvátország',
+                lat: 45.8150,
+                lng: 15.9819,
+                fact: 'Itt található a világ legrövidebb siklója, mindössze 66 méter hosszú!'
+            },
+            'chisinau': {
+                name: 'Chisinau',
+                country: 'Moldova',
+                lat: 47.0105,
+                lng: 28.8638,
+                fact: 'A világ legnagyobb földalatti borpincéje itt található, több mint 200 km hosszú!'
+            }
+        };
+
+        // Térkép inicializálása
+        const map = L.map('map', {
+            center: [54.5260, 15.2551],
+            zoom: 3,
+            minZoom: 3,
+            maxZoom: 3,
+            zoomControl: false,
+            scrollWheelZoom: false,
+            doubleClickZoom: false,
+            touchZoom: false,
+            keyboard: false,
+            dragging: true,
+            maxBounds: [
+                [30, -25],
+                [75, 50]
+            ]
+        });
+
+        // OpenStreetMap tiles hozzáadása
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors'
+        }).addTo(map);
+
+        // Megtalált fővárosok követése
+        let foundCapitals = new Set();
+        let markers = {};
+
+        // Főváros ellenőrzése
+        function checkCapital() {
+            const input = document.getElementById('capitalInput').value.toLowerCase().trim();
+            
+            if (capitals[input] && !foundCapitals.has(input)) {
+                const capital = capitals[input];
+                foundCapitals.add(input);
+                
+                // Marker hozzáadása
+                const marker = L.circleMarker([capital.lat, capital.lng], {
+                    radius: 8,
+                    fillColor: '#667eea',
+                    color: '#fff',
+                    weight: 2,
+                    opacity: 1,
+                    fillOpacity: 0.8
+                }).addTo(map);
+                
+                // Popup hozzáadása
+                const popupContent = `
+                    <div class="popup-title">${capital.name}</div>
+                    <div class="popup-country">🏳️ ${capital.country}</div>
+                    <div class="popup-fact">💡 ${capital.fact}</div>
+                `;
+                marker.bindPopup(popupContent);
+                
+                // Label hozzáadása
+                const label = L.divIcon({
+                    className: 'capital-label',
+                    html: capital.name,
+                    iconSize: null,
+                    iconAnchor: [0, -15]
+                });
+                L.marker([capital.lat, capital.lng], {icon: label}).addTo(map);
+                
+                // Zoom a fővároshoz
+                map.setView([capital.lat, capital.lng], 6, {
+                    animate: true,
+                    duration: 1
+                });
+                
+                // Visszazoom 2 másodperc után
+                setTimeout(() => {
+                    map.setView([54.5260, 15.2551], 4, {
+                        animate: true,
+                        duration: 1
+                    });
+                }, 2000);
+                
+                // Statisztikák frissítése
+                updateStats();
+                
+                // Input ürítése
+                document.getElementById('capitalInput').value = '';
+                
+                // Animáció
+                document.querySelector('.container').classList.add('success-animation');
+                setTimeout(() => {
+                    document.querySelector('.container').classList.remove('success-animation');
+                }, 500);
+                
+                // Popup megnyitása
+                marker.openPopup();
+            }
+        }
+
+        // Statisztikák frissítése
+        function updateStats() {
+            const found = foundCapitals.size;
+            const total = Object.keys(capitals).length;
+            const percent = Math.round((found / total) * 100);
+            
+            document.getElementById('foundCount').textContent = found;
+            document.getElementById('totalCount').textContent = total;
+            document.getElementById('percentCount').textContent = percent + '%';
+        }
+
+        // Enter billentyű kezelése
+        document.getElementById('capitalInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                checkCapital();
+            }
+        });
+
+        // Kezdeti statisztikák
+        updateStats();
+        });
+    </script>
+</body>
+</html>
