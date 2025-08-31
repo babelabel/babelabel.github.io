@@ -115,6 +115,11 @@
             fill-opacity: 0.1;
         }
         
+        .country-used {
+            cursor: default !important;
+            opacity: 0.7;
+        }
+        
         .country-feature:hover {
             fill: #667eea !important;
             fill-opacity: 0.4 !important;
@@ -307,6 +312,7 @@
         let tooltip = null;
         let microStateMarkers = {};
         let capitalMarkers = [];
+        let usedCountries = new Set();
 
         // Mikro-államok nagyobb kattintható területtel
         const microStates = {
@@ -435,7 +441,7 @@
                                 countryLayers[hungarianName] = layer;
 
                                 layer.on('click', function() {
-                                    if (gameStarted && currentCapital) {
+                                    if (gameStarted && currentCapital && !usedCountries.has(hungarianName)) {
                                         checkAnswer(hungarianName);
                                     }
                                 });
@@ -446,7 +452,7 @@
                                         tooltip.textContent = hungarianName;
                                         tooltip.style.display = 'block';
                                         
-                                        if (!layer._hasResult) {
+                                        if (!layer._hasResult && !usedCountries.has(hungarianName)) {
                                             currentHighlight = layer;
                                             layer.setStyle({
                                                 fillColor: '#667eea',
@@ -498,7 +504,7 @@
                         microStateMarkers[countryName] = circle;
 
                         circle.on('click', function() {
-                            if (gameStarted && currentCapital) {
+                            if (gameStarted && currentCapital && !usedCountries.has(countryName)) {
                                 checkAnswer(countryName);
                             }
                         });
@@ -508,7 +514,7 @@
                                 tooltip.textContent = countryName;
                                 tooltip.style.display = 'block';
                                 
-                                if (!circle._hasResult) {
+                                if (!circle._hasResult && !usedCountries.has(countryName)) {
                                     circle.setStyle({
                                         fillColor: '#667eea',
                                         fillOpacity: 0.4,
@@ -636,10 +642,18 @@
             
             // A marker megmarad
             capitalMarkers.push(capitalMarker);
+            
+            // Az ország használtnak jelölése
+            usedCountries.add(correctCountry);
 
             // Megkeressük a megfelelő layer-t (vagy mikro-állam circle-t)
             const selectedLayer = countryLayers[selectedCountry] || microStateMarkers[selectedCountry];
             const correctLayer = countryLayers[correctCountry] || microStateMarkers[correctCountry];
+            
+            // CSS class hozzáadása a használt országhoz
+            if (correctLayer && correctLayer._path) {
+                correctLayer._path.classList.add('country-used');
+            }
 
             if (isCorrect) {
                 correctAnswers++;
