@@ -306,6 +306,7 @@
         let currentHighlight = null;
         let tooltip = null;
         let microStateMarkers = {};
+        let capitalMarkers = [];
 
         // Mikro-államok nagyobb kattintható területtel
         const microStates = {
@@ -613,16 +614,28 @@
             const correctCountry = capitals[currentCapital].country;
             const isCorrect = selectedCountry === correctCountry;
 
-            // Főváros megjelenítése most
+            // Főváros megjelenítése és megtartása
             const capital = capitals[currentCapital];
-            currentCapitalMarker = L.circleMarker([capital.lat, capital.lng], {
-                radius: 10,
-                fillColor: '#667eea',
+            const capitalColor = isCorrect ? '#00aa00' : '#ff0000';
+            
+            const capitalMarker = L.circleMarker([capital.lat, capital.lng], {
+                radius: 8,
+                fillColor: capitalColor,
                 color: '#fff',
-                weight: 3,
+                weight: 2,
                 opacity: 1,
                 fillOpacity: 0.8
             }).addTo(map);
+            
+            // Tooltip hozzáadása a fővároshoz
+            capitalMarker.bindTooltip(currentCapital, {
+                permanent: false,
+                direction: 'top',
+                offset: [0, -10]
+            });
+            
+            // A marker megmarad
+            capitalMarkers.push(capitalMarker);
 
             // Megkeressük a megfelelő layer-t (vagy mikro-állam circle-t)
             const selectedLayer = countryLayers[selectedCountry] || microStateMarkers[selectedCountry];
